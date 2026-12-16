@@ -1,5 +1,5 @@
 name: setup-zig
-description: Install a Zig release from ziglang.org after checking its minisign signature against the Zig public key.
+description: Install a Zig release from the Zig community mirrors or ziglang.org after checking its minisign signature against the Zig public key.
 inputs:
   version:
     description: The Zig release to install, such as 0.16.0.

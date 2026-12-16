@@ -1,0 +1,9 @@
+name: setup-zig
+description: Install a Zig release from ziglang.org after checking its minisign signature against the Zig public key.
+inputs:
+  version:
+    description: The Zig release to install, such as 0.16.0.
+    required: true
+runs:
+  using: node24
+  main: index.mjs

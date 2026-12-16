@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { EOL } from "node:os";
 import path from "node:path";
+import { fetchVerified } from "./download.mjs";
 import { verify } from "./minisign.mjs";
 import { ZIG_PUBLIC_KEY } from "./zig-key.mjs";
 
@@ -18,22 +20,6 @@ function fail(message) {
   process.exit(1);
 }
 
-async function download(url) {
-  let last;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(300_000) });
-      if (res.ok) return Buffer.from(await res.arrayBuffer());
-      last = `HTTP ${res.status}`;
-      if (res.status === 404) break;
-    } catch (err) {
-      last = err.message;
-    }
-    if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 5_000));
-  }
-  fail(`could not download ${url}: ${last}`);
-}
-
 const version = (process.env.INPUT_VERSION || "").trim();
 const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
 if (!parts) fail(`version must be a Zig release such as 0.16.0, got "${version}"`);
@@ -48,15 +34,26 @@ const windows = process.platform === "win32";
 
 const name = `zig-${platform}-${version}`;
 const file = name + (windows ? ".zip" : ".tar.xz");
-const url = `https://ziglang.org/download/${version}/${file}`;
+const action = process.env.GITHUB_ACTION_REPOSITORY;
+const source = action ? `github-${action.replace("/", "-")}` : "setup-zig";
 
-const [archive, signature] = await Promise.all([download(url), download(`${url}.minisig`)]);
+let archive;
 try {
-  verify(archive, signature.toString("utf8"), ZIG_PUBLIC_KEY, file);
+  const got = await fetchVerified({
+    version,
+    file,
+    source,
+    check: (data, signature) => verify(data, signature, ZIG_PUBLIC_KEY, file),
+    fetchImpl: fetch,
+    randomInt,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    log: (line) => console.log(line),
+  });
+  archive = got.archive;
+  console.log(`${file}: signature verified, downloaded from ${got.from}`);
 } catch (err) {
-  fail(`${file}: ${err.message}`);
+  fail(err.message);
 }
-console.log(`${file}: signature verified`);
 
 const root = path.join(process.env.RUNNER_TEMP, "setup-zig");
 const bin = path.join(root, name);

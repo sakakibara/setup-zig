@@ -3,8 +3,7 @@ import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { EOL } from "node:os";
 import path from "node:path";
 import { verify } from "./minisign.mjs";
-
-const ZIG_PUBLIC_KEY = "RWSGOq2NVecA2UPNdBUZykf1CCb147pkmdtYxgb3Ti+JO/wCYvhbAb/U";
+import { ZIG_PUBLIC_KEY } from "./zig-key.mjs";
 
 const PLATFORMS = {
   "linux-x64": "x86_64-linux",
